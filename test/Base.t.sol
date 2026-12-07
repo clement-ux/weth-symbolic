@@ -56,10 +56,10 @@ contract Symbolic_WETH_Shared_Test is Test {
 
         // --- Make arbitrary storage real.
         deal(address(weth), supplyBefore);
-        // Pin the account's ETH balance: the symbolic engine reads an arbitrary initial
-        // balance for a symbolic address but credits the withdrawal to an empty account,
-        // so `after - before == amount` yields spurious counterexamples.
-        deal(account, 0);
+        // Read the account's ETH balance instead of pinning it with `deal`: a call to a symbolic
+        // address written by `vm.deal` reports incomplete (symbolic CALL target).
+        uint256 ethBalanceAccountBefore = account.balance;
+        vm.assume(amount <= type(uint256).max - ethBalanceAccountBefore); // Receiving cannot overflow.
 
         // --- Action
         vm.prank(account);
@@ -72,7 +72,8 @@ contract Symbolic_WETH_Shared_Test is Test {
         assertEq(balanceBefore - amount, balanceAfter);
 
         // ETH Balances: Account;
-        assertEq(account.balance, amount);
+        assertGe(account.balance, ethBalanceAccountBefore); // Guards the subtraction below.
+        assertEq(account.balance - ethBalanceAccountBefore, amount);
         // ETH Balances: WETH
         uint256 ethBalanceContractAfter = address(weth).balance;
         assertGe(supplyBefore, amount);
