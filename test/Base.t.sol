@@ -94,6 +94,7 @@ contract Symbolic_WETH_Shared_Test is Test {
         // Sum of balances fits in the supply, written as a subtraction so the test itself cannot overflow.
         vm.assume(balanceFromBefore <= supplyBefore);
         vm.assume(balanceToBefore <= supplyBefore - balanceFromBefore);
+        uint256 ethBalanceContractBefore = address(weth).balance;
 
         // --- Action
         vm.prank(from);
@@ -108,11 +109,16 @@ contract Symbolic_WETH_Shared_Test is Test {
         assertGe(balanceToAfter, balanceToBefore); // Guards the subtraction below.
         assertEq(balanceToAfter - balanceToBefore, amount);
         assertEq(weth.balanceOf(other), balanceOtherBefore); // Third parties are untouched.
+        // Global state: no mint, no burn, no ETH moves.
+        assertEq(weth.totalSupply(), supplyBefore);
+        assertEq(address(weth).balance, ethBalanceContractBefore);
     }
 
     function check_transferSelf(uint256 amount, address account) public {
         // --- Preconditions
         uint256 balanceBefore = weth.balanceOf(account);
+        uint256 supplyBefore = weth.totalSupply();
+        uint256 ethBalanceContractBefore = address(weth).balance;
 
         // --- Action
         vm.prank(account);
@@ -122,6 +128,9 @@ contract Symbolic_WETH_Shared_Test is Test {
         // --- Postconditions
         assertGe(balanceBefore, amount); // Transferring more than owned must revert.
         assertEq(weth.balanceOf(account), balanceBefore); // Self-transfers are no-ops.
+        // Global state: no mint, no burn, no ETH moves.
+        assertEq(weth.totalSupply(), supplyBefore);
+        assertEq(address(weth).balance, ethBalanceContractBefore);
     }
 
     function check_approve(uint256 amount, address owner, address spender, address otherOwner, address otherSpender)
@@ -130,6 +139,8 @@ contract Symbolic_WETH_Shared_Test is Test {
         // --- Preconditions
         vm.assume(otherOwner != owner || otherSpender != spender); // Any other (owner, spender) pair.
         uint256 otherAllowanceBefore = weth.allowance(otherOwner, otherSpender);
+        uint256 supplyBefore = weth.totalSupply();
+        uint256 ethBalanceContractBefore = address(weth).balance;
 
         // --- Action
         vm.prank(owner);
@@ -140,6 +151,9 @@ contract Symbolic_WETH_Shared_Test is Test {
         uint256 allowanceAfter = weth.allowance(owner, spender);
         assertEq(allowanceAfter, amount); // Approving overwrites previous approvals.
         assertEq(weth.allowance(otherOwner, otherSpender), otherAllowanceBefore); // Other approvals are untouched.
+        // Global state: no mint, no burn, no ETH moves.
+        assertEq(weth.totalSupply(), supplyBefore);
+        assertEq(address(weth).balance, ethBalanceContractBefore);
     }
 
     function check_transferFrom(uint256 amount, address from, address to, address other) public {
@@ -154,6 +168,7 @@ contract Symbolic_WETH_Shared_Test is Test {
         vm.assume(balanceFromBefore <= supplyBefore);
         vm.assume(balanceToBefore <= supplyBefore - balanceFromBefore);
         uint256 allowanceBefore = weth.allowance(from, other);
+        uint256 ethBalanceContractBefore = address(weth).balance;
 
         // --- Action
         vm.prank(other);
@@ -178,5 +193,8 @@ contract Symbolic_WETH_Shared_Test is Test {
         assertGe(balanceToAfter, balanceToBefore); // Guards the subtraction below.
         assertEq(balanceToAfter - balanceToBefore, amount);
         assertEq(weth.balanceOf(other), balanceOtherBefore); // Third parties are untouched.
+        // Global state: no mint, no burn, no ETH moves.
+        assertEq(weth.totalSupply(), supplyBefore);
+        assertEq(address(weth).balance, ethBalanceContractBefore);
     }
 }
