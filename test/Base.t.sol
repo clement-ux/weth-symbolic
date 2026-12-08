@@ -123,4 +123,60 @@ contract Symbolic_WETH_Shared_Test is Test {
         assertGe(balanceBefore, amount); // Transferring more than owned must revert.
         assertEq(weth.balanceOf(account), balanceBefore); // Self-transfers are no-ops.
     }
+
+    function check_approve(uint256 amount, address owner, address spender, address otherOwner, address otherSpender)
+        public
+    {
+        // --- Preconditions
+        vm.assume(otherOwner != owner || otherSpender != spender); // Any other (owner, spender) pair.
+        uint256 otherAllowanceBefore = weth.allowance(otherOwner, otherSpender);
+
+        // --- Action
+        vm.prank(owner);
+        bool success = weth.approve(spender, amount);
+        assertTrue(success, "Approve failed");
+
+        // --- Postconditions
+        uint256 allowanceAfter = weth.allowance(owner, spender);
+        assertEq(allowanceAfter, amount); // Approving overwrites previous approvals.
+        assertEq(weth.allowance(otherOwner, otherSpender), otherAllowanceBefore); // Other approvals are untouched.
+    }
+
+    function check_transferFrom(uint256 amount, address from, address to, address other) public {
+        // --- Preconditions
+        vm.assume(from != to);
+        vm.assume(other != from && other != to); // Any third party, also acting as the spender.
+        uint256 balanceFromBefore = weth.balanceOf(from);
+        uint256 balanceToBefore = weth.balanceOf(to);
+        uint256 balanceOtherBefore = weth.balanceOf(other);
+        uint256 supplyBefore = weth.totalSupply();
+        // Sum of balances fits in the supply, written as a subtraction so the test itself cannot overflow.
+        vm.assume(balanceFromBefore <= supplyBefore);
+        vm.assume(balanceToBefore <= supplyBefore - balanceFromBefore);
+        uint256 allowanceBefore = weth.allowance(from, other);
+
+        // --- Action
+        vm.prank(other);
+        bool success = weth.transferFrom(from, to, amount);
+        assertTrue(success, "Transfer failed");
+
+        // --- Postconditions
+        // Allowance: an infinite approval is never consumed, a finite one decreases by `amount`.
+        uint256 allowanceAfter = weth.allowance(from, other);
+        if (allowanceBefore == type(uint256).max) {
+            assertEq(allowanceAfter, type(uint256).max);
+        } else {
+            assertGe(allowanceBefore, amount); // Spending more than approved must revert.
+            assertEq(allowanceBefore - amount, allowanceAfter);
+        }
+
+        // Balances
+        uint256 balanceFromAfter = weth.balanceOf(from);
+        uint256 balanceToAfter = weth.balanceOf(to);
+        assertGe(balanceFromBefore, amount);
+        assertEq(balanceFromBefore - amount, balanceFromAfter);
+        assertGe(balanceToAfter, balanceToBefore); // Guards the subtraction below.
+        assertEq(balanceToAfter - balanceToBefore, amount);
+        assertEq(weth.balanceOf(other), balanceOtherBefore); // Third parties are untouched.
+    }
 }
