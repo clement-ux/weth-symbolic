@@ -197,4 +197,34 @@ contract Symbolic_WETH_Shared_Test is Test {
         assertEq(weth.totalSupply(), supplyBefore);
         assertEq(address(weth).balance, ethBalanceContractBefore);
     }
+
+    function check_transferFromSelf(uint256 amount, address account, address spender) public {
+        // --- Preconditions
+        uint256 balanceBefore = weth.balanceOf(account);
+        uint256 allowanceBefore = weth.allowance(account, spender);
+        uint256 supplyBefore = weth.totalSupply();
+        uint256 ethBalanceContractBefore = address(weth).balance;
+
+        // --- Action
+        vm.prank(spender);
+        bool success = weth.transferFrom(account, account, amount);
+        assertTrue(success, "Transfer failed");
+
+        // --- Postconditions
+        // Allowance: consumed even though no tokens move.
+        uint256 allowanceAfter = weth.allowance(account, spender);
+        if (allowanceBefore == type(uint256).max) {
+            assertEq(allowanceAfter, type(uint256).max);
+        } else {
+            assertGe(allowanceBefore, amount); // Spending more than approved must revert.
+            assertEq(allowanceBefore - amount, allowanceAfter);
+        }
+
+        // Balances
+        assertGe(balanceBefore, amount); // Transferring more than owned must revert.
+        assertEq(weth.balanceOf(account), balanceBefore); // Self-transfers are no-ops.
+        // Global state: no mint, no burn, no ETH moves.
+        assertEq(weth.totalSupply(), supplyBefore);
+        assertEq(address(weth).balance, ethBalanceContractBefore);
+    }
 }
