@@ -3,10 +3,6 @@ src = "src"
 out = "out"
 libs = ["lib"]
 
-[profile.default.invariant]
-runs = 0
-depth = 0
-
 [profile.default.symbolic]
 solver = "z3"
 # Optional exact command. When set, this overrides `solver`.
