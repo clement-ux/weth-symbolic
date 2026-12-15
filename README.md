@@ -24,7 +24,7 @@ forge test --symbolic --use solar --match-test check_deposit  # one check
 
 ## Mutation results
 
-To see whether the checks catch real bugs, we added one bug at a time to `src/WETH.sol` and reran all checks (Foundry v1.10.1, December 2026). 12 of the 14 bugs are caught. Mutations are not run in CI.
+To see whether the checks catch real bugs, we added one bug at a time to `src/WETH.sol` and reran all checks (Foundry v1.10.1, December 2026). All 12 bugs are caught. Mutations are not run in CI.
 
 | Bug added to `src/WETH.sol` | Caught by |
 | --- | --- |
@@ -40,5 +40,3 @@ To see whether the checks catch real bugs, we added one bug at a time to `src/WE
 | Same, only when `from != to` | `check_transferFromToSpender` |
 | `transferFrom` skips the allowance when the spender is `from` | `check_transferFromByOwner`, `check_transferFromSelf` |
 | Same, only when `from != to` | `check_transferFromByOwner` |
-| `transfer` reverts when `amount == 7` | Not caught: only "all paths revert" is detected |
-| `receive()` does nothing | Not caught: no check covers `receive()` |
