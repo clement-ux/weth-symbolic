@@ -159,7 +159,9 @@ contract Symbolic_WETH_Shared_Test is Test {
     function check_transferFrom(uint256 amount, address from, address to, address other) public {
         // --- Preconditions
         vm.assume(from != to);
-        vm.assume(other != from && other != to); // Any third party, also acting as the spender.
+        // Any third party, also acting as the spender. A spender equal to `to` is covered by
+        // check_transferFromToSpender; a spender equal to `from` is not covered yet.
+        vm.assume(other != from && other != to);
         uint256 balanceFromBefore = weth.balanceOf(from);
         uint256 balanceToBefore = weth.balanceOf(to);
         uint256 balanceOtherBefore = weth.balanceOf(other);
@@ -192,6 +194,48 @@ contract Symbolic_WETH_Shared_Test is Test {
         assertEq(balanceFromBefore - amount, balanceFromAfter);
         assertGe(balanceToAfter, balanceToBefore); // Guards the subtraction below.
         assertEq(balanceToAfter - balanceToBefore, amount);
+        assertEq(weth.balanceOf(other), balanceOtherBefore); // Third parties are untouched.
+        // Global state: no mint, no burn, no ETH moves.
+        assertEq(weth.totalSupply(), supplyBefore);
+        assertEq(address(weth).balance, ethBalanceContractBefore);
+    }
+
+    function check_transferFromToSpender(uint256 amount, address from, address spender, address other) public {
+        // --- Preconditions
+        vm.assume(from != spender); // `from == to` is covered by check_transferFromSelf.
+        vm.assume(other != from && other != spender); // Any third party.
+        uint256 balanceFromBefore = weth.balanceOf(from);
+        uint256 balanceSpenderBefore = weth.balanceOf(spender);
+        uint256 balanceOtherBefore = weth.balanceOf(other);
+        uint256 supplyBefore = weth.totalSupply();
+        // Sum of balances fits in the supply, written as a subtraction so the test itself cannot overflow.
+        vm.assume(balanceFromBefore <= supplyBefore);
+        vm.assume(balanceSpenderBefore <= supplyBefore - balanceFromBefore);
+        uint256 allowanceBefore = weth.allowance(from, spender);
+        uint256 ethBalanceContractBefore = address(weth).balance;
+
+        // --- Action: the spender pulls the tokens to itself.
+        vm.prank(spender);
+        bool success = weth.transferFrom(from, spender, amount);
+        assertTrue(success, "Transfer failed");
+
+        // --- Postconditions
+        // Allowance: an infinite approval is never consumed, a finite one decreases by `amount`.
+        uint256 allowanceAfter = weth.allowance(from, spender);
+        if (allowanceBefore == type(uint256).max) {
+            assertEq(allowanceAfter, type(uint256).max);
+        } else {
+            assertGe(allowanceBefore, amount); // Spending more than approved must revert.
+            assertEq(allowanceBefore - amount, allowanceAfter);
+        }
+
+        // Balances
+        uint256 balanceFromAfter = weth.balanceOf(from);
+        uint256 balanceSpenderAfter = weth.balanceOf(spender);
+        assertGe(balanceFromBefore, amount);
+        assertEq(balanceFromBefore - amount, balanceFromAfter);
+        assertGe(balanceSpenderAfter, balanceSpenderBefore); // Guards the subtraction below.
+        assertEq(balanceSpenderAfter - balanceSpenderBefore, amount);
         assertEq(weth.balanceOf(other), balanceOtherBefore); // Third parties are untouched.
         // Global state: no mint, no burn, no ETH moves.
         assertEq(weth.totalSupply(), supplyBefore);
