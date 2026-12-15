@@ -17,12 +17,12 @@ contract Symbolic_WETH_Shared_Test is Test {
 
     function check_deposit(uint256 amount, address account) public {
         // --- Preconditions
-        vm.assume(account != address(weth));
+        vm.assume(account != address(weth)); // `deal(account, amount)` below would overwrite WETH's ETH reserve.
         uint256 balanceBefore = weth.balanceOf(account);
         uint256 supplyBefore = weth.totalSupply();
         vm.assume(balanceBefore <= supplyBefore);
 
-        // --- Make arbitrary storage real.
+        // --- Make the arbitrary state consistent: WETH holds as much ETH as the total supply.
         deal(address(weth), supplyBefore);
 
         // --- Action
@@ -49,12 +49,12 @@ contract Symbolic_WETH_Shared_Test is Test {
 
     function check_withdraw(uint256 amount, address account) public {
         // --- Preconditions
-        vm.assume(account != address(weth));
+        vm.assume(account != address(weth)); // Withdrawing to WETH itself re-enters `receive()` and mints back.
         uint256 balanceBefore = weth.balanceOf(account);
         uint256 supplyBefore = weth.totalSupply();
         vm.assume(balanceBefore <= supplyBefore);
 
-        // --- Make arbitrary storage real.
+        // --- Make the arbitrary state consistent: WETH holds as much ETH as the total supply.
         deal(address(weth), supplyBefore);
         // Read the account's ETH balance instead of pinning it with `deal`: a call to a symbolic
         // address written by `vm.deal` reports incomplete (symbolic CALL target).
@@ -71,7 +71,7 @@ contract Symbolic_WETH_Shared_Test is Test {
         assertGe(balanceBefore, amount);
         assertEq(balanceBefore - amount, balanceAfter);
 
-        // ETH Balances: Account;
+        // ETH Balances: Account
         assertGe(account.balance, ethBalanceAccountBefore); // Guards the subtraction below.
         assertEq(account.balance - ethBalanceAccountBefore, amount);
         // ETH Balances: WETH
@@ -255,7 +255,7 @@ contract Symbolic_WETH_Shared_Test is Test {
         assertTrue(success, "Transfer failed");
 
         // --- Postconditions
-        // Allowance: consumed even though no tokens move.
+        // Allowance: consumed (unless infinite) even though no tokens move.
         uint256 allowanceAfter = weth.allowance(account, spender);
         if (allowanceBefore == type(uint256).max) {
             assertEq(allowanceAfter, type(uint256).max);
